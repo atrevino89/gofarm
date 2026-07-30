@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"fmt"
 	"strings"
 	"encoding/json"
 	"errors"
@@ -31,18 +30,14 @@ type CreateUserRequest struct {
 var repository UserRepository
 
 func Users(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("Aqui andamos")
 	switch r.Method {
 	case http.MethodGet:
 		url := strings.Split(r.URL.Path, "/")
-		fmt.Println("aqui aqui es")
-		fmt.Println(url)
-		if len(url) > 2 {
-		  GetUserByID(w, r)
-		} else {
+		if len(url) == 2 || url[2] == "" {
 		  GetUsers(w, r)
-			
-		}
+		} else {
+		  GetUserByID(w, r)
+		} 
 		
 	case http.MethodPost:
 		CreateUser(w, r)
