@@ -34,37 +34,44 @@ type CreateUserRequest struct {
 	Password string `json:"password"`
 }
 
-var repository UserRepository
+type UserHandler struct {
+	repository UserRepository
+}
 
-func Users(w http.ResponseWriter, r *http.Request) {
+func NewUserHandler(repository UserRepository) *UserHandler {
+	return &UserHandler{
+		repository: repository,
+	}
+}
+
+func (h *UserHandler) Users(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		_, succeed := extractIdFromUrl(r)
+		_, succeed := extractIDFromURL(r)
 		if succeed {
-			GetUserByID(w, r)
+			h.GetUserByID(w, r)
 			return
 		}
-		GetUsers(w, r)
+		h.GetUsers(w, r)
 
 	case http.MethodPost:
-		CreateUser(w, r)
+		h.CreateUser(w, r)
 
 	case http.MethodPut:
-		UpdateUser(w, r)
+		h.UpdateUser(w, r)
 
 	case http.MethodDelete:
-		DeleteUser(w, r)
+		h.DeleteUser(w, r)
 
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
-
 }
 
-func GetUsers(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	usersResponse := []UserResponse{}
 
-	for _, v := range repository.FindAll() {
+	for _, v := range h.repository.FindAll() {
 		resp := UserResponse{
 			ID:    v.ID,
 			Name:  v.Name,
@@ -77,7 +84,7 @@ func GetUsers(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(usersResponse)
 }
 
-func extractIdFromUrl(r *http.Request) (string, bool) {
+func extractIDFromURL(r *http.Request) (string, bool) {
 	url := strings.Split(r.URL.Path, "/")
 	if len(url) == 3 && url[2] != "" {
 		return url[2], true
@@ -85,14 +92,14 @@ func extractIdFromUrl(r *http.Request) (string, bool) {
 	return "", false
 }
 
-func GetUserByID(w http.ResponseWriter, r *http.Request) {
-	id, succeed := extractIdFromUrl(r)
+func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
+	id, succeed := extractIDFromURL(r)
 	if !succeed {
 		http.Error(w, "No ID in the url given", http.StatusBadRequest)
 		return
 	}
 
-	user, found := repository.FindByID(id)
+	user, found := h.repository.FindByID(id)
 
 	if !found {
 		http.Error(w, "No user found by given ID", http.StatusNotFound)
@@ -109,22 +116,22 @@ func GetUserByID(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-func DeleteUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := extractIdFromUrl(r)
+func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := extractIDFromURL(r)
 	if !ok {
 		http.Error(w, "No good url given", http.StatusBadRequest)
 		return
 	}
-	ok = repository.DeleteByID(id)
+	ok = h.repository.DeleteByID(id)
 	if !ok {
 		http.Error(w, "There was an error when removing the user", http.StatusNotFound)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-
 }
-func UpdateUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := extractIdFromUrl(r)
+
+func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := extractIDFromURL(r)
 	if !ok {
 		http.Error(w, "No good url given", http.StatusBadRequest)
 		return
@@ -135,7 +142,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	foundUser, ok := repository.FindByID(id)
+	foundUser, ok := h.repository.FindByID(id)
 
 	if !ok {
 		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
@@ -144,7 +151,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	user := buildUserToUpdate(foundUser, input)
 
-	updatedUser, ok := repository.UpdateByID(id, user)
+	updatedUser, ok := h.repository.UpdateByID(id, user)
 	if !ok {
 		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
 		return
@@ -161,7 +168,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
-func CreateUser(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var input CreateUserRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -175,13 +182,12 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := createUser(input)
-
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	repository.Save(user)
+	h.repository.Save(user)
 
 	resp := UserResponse{
 		ID:    user.ID,
@@ -203,7 +209,6 @@ func validateCreateUserRequest(req CreateUserRequest) error {
 	}
 	if req.Password == "" {
 		return errors.New("password is empty")
-
 	}
 	return nil
 }

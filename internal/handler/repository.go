@@ -1,18 +1,26 @@
 package handler
 
-type UserRepository struct {
+type UserRepository interface {
+	Save(user User)
+	FindAll() []User
+	FindByID(id string) (User, bool)
+	UpdateByID(id string, user User) (User, bool)
+	DeleteByID(id string) bool
+}
+
+type MemoryRepository struct {
 	users []User
 }
 
-func (r *UserRepository) Save(user User) {
+func (r *MemoryRepository) Save(user User) {
 	r.users = append(r.users, user)
 }
 
-func (r *UserRepository) FindAll() []User {
+func (r *MemoryRepository) FindAll() []User {
 	return r.users
 }
 
-func (r *UserRepository) FindByID(id string) (User, bool) {
+func (r *MemoryRepository) FindByID(id string) (User, bool) {
 	for _, v := range r.users {
 		if v.ID == id {
 			return v, true
@@ -21,7 +29,7 @@ func (r *UserRepository) FindByID(id string) (User, bool) {
 	return User{}, false
 }
 
-func (r *UserRepository) UpdateByID(id string, user User) (User, bool) {
+func (r *MemoryRepository) UpdateByID(id string, user User) (User, bool) {
 	for k, v := range r.users {
 		if v.ID == id {
 			r.users[k] = user
@@ -31,7 +39,7 @@ func (r *UserRepository) UpdateByID(id string, user User) (User, bool) {
 	return User{}, false
 }
 
-func (r *UserRepository) DeleteByID(id string) bool {
+func (r *MemoryRepository) DeleteByID(id string) bool {
 	for k, v := range r.users {
 		if v.ID == id {
 			r.users = append(r.users[:k], r.users[k+1:]...)
