@@ -30,3 +30,6 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+PROJECT_RULES.md
+ROADMAP.md
+COURSE_STATE.md
