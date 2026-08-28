@@ -1,11 +1,12 @@
 package handler
 
 import (
-	"strings"
 	"encoding/json"
 	"errors"
-	"github.com/google/uuid"
 	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
 )
 
 type User struct {
@@ -21,6 +22,12 @@ type UserResponse struct {
 	Email string `json:"email"`
 }
 
+type UpdateUserRequest struct {
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	Password string `json:"password"`
+}
+
 type CreateUserRequest struct {
 	Email    string `json:"email"`
 	Name     string `json:"name"`
@@ -32,15 +39,18 @@ var repository UserRepository
 func Users(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		url := strings.Split(r.URL.Path, "/")
-		if len(url) == 2 || url[2] == "" {
-		  GetUsers(w, r)
-		} else {
-		  GetUserByID(w, r)
-		} 
-		
+		_, succeed := extractIdFromUrl(r)
+		if succeed {
+			GetUserByID(w, r)
+			return
+		}
+		GetUsers(w, r)
+
 	case http.MethodPost:
 		CreateUser(w, r)
+
+	case http.MethodPut:
+		UpdateUser(w, r)
 
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -64,21 +74,73 @@ func GetUsers(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(usersResponse)
 }
 
+func extractIdFromUrl(r *http.Request) (string, bool) {
+	url := strings.Split(r.URL.Path, "/")
+	if len(url) == 3 && url[2] != "" {
+		return url[2], true
+	}
+	return "", false
+}
+
 func GetUserByID(w http.ResponseWriter, r *http.Request) {
-	id := strings.Split(r.URL.Path, "/")[2]
-	user, found := repository.FindByID(id)
-	if !found {
-		http.Error(w, "No user found by given ID", http.StatusBadRequest)
+	id, succeed := extractIdFromUrl(r)
+	if !succeed {
+		http.Error(w, "No ID in the url given", http.StatusBadRequest)
 		return
 	}
 
-	resp := UserResponse {
+	user, found := repository.FindByID(id)
+
+	if !found {
+		http.Error(w, "No user found by given ID", http.StatusNotFound)
+		return
+	}
+
+	resp := UserResponse{
 		ID:    user.ID,
 		Name:  user.Name,
 		Email: user.Email,
 	}
-	
+
 	w.Header().Set("Content-type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+func UpdateUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := extractIdFromUrl(r)
+	if !ok {
+		http.Error(w, "No good url given", http.StatusBadRequest)
+		return
+	}
+	var input UpdateUserRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	foundUser, ok := repository.FindByID(id)
+
+	if !ok {
+		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
+		return
+	}
+
+	user := buildUserToUpdate(foundUser, input)
+
+	updatedUser, ok := repository.UpdateByID(id, user)
+	if !ok {
+		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
+		return
+	}
+
+	resp := UserResponse{
+		ID:    updatedUser.ID,
+		Name:  updatedUser.Name,
+		Email: updatedUser.Email,
+	}
+
+	w.Header().Set("Content-type", "application/json")
+	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(resp)
 }
 
@@ -127,6 +189,19 @@ func validateCreateUserRequest(req CreateUserRequest) error {
 
 	}
 	return nil
+}
+
+func buildUserToUpdate(foundUser User, inputUser UpdateUserRequest) User {
+	if inputUser.Email != "" {
+		foundUser.Email = inputUser.Email
+	}
+	if inputUser.Name != "" {
+		foundUser.Name = inputUser.Name
+	}
+	if inputUser.Password != "" {
+		foundUser.Password = inputUser.Password
+	}
+	return foundUser
 }
 
 func createUser(req CreateUserRequest) (User, error) {
