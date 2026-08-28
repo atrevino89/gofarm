@@ -30,3 +30,13 @@ func (r *UserRepository) UpdateByID(id string, user User) (User, bool) {
 	}
 	return User{}, false
 }
+
+func (r *UserRepository) DeleteByID(id string) bool {
+	for k, v := range r.users {
+		if v.ID == id {
+			r.users = append(r.users[:k], r.users[k+1:]...)
+			return true
+		}
+	}
+	return false
+}

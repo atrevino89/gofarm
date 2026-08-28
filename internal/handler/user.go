@@ -52,6 +52,9 @@ func Users(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut:
 		UpdateUser(w, r)
 
+	case http.MethodDelete:
+		DeleteUser(w, r)
+
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -106,6 +109,20 @@ func GetUserByID(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
+func DeleteUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := extractIdFromUrl(r)
+	if !ok {
+		http.Error(w, "No good url given", http.StatusBadRequest)
+		return
+	}
+	ok = repository.DeleteByID(id)
+	if !ok {
+		http.Error(w, "There was an error when removing the user", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+
+}
 func UpdateUser(w http.ResponseWriter, r *http.Request) {
 	id, ok := extractIdFromUrl(r)
 	if !ok {

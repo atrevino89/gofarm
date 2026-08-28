@@ -156,7 +156,45 @@ check "PUT without id" "400" "$STATUS"
 
 
 # --------------------------------------------------
-# 9. Unsupported method
+# 9. DELETE created user
+# --------------------------------------------------
+
+STATUS=$(curl -s \
+    -o /dev/null \
+    -w "%{http_code}" \
+    -X DELETE \
+    "$BASE_URL/users/$ID")
+
+check "DELETE /users/{id}" "204" "$STATUS"
+
+
+# --------------------------------------------------
+# 10. Verify deleted user no longer exists
+# --------------------------------------------------
+
+STATUS=$(curl -s \
+    -o /dev/null \
+    -w "%{http_code}" \
+    "$BASE_URL/users/$ID")
+
+check "GET deleted user" "404" "$STATUS"
+
+
+# --------------------------------------------------
+# 11. DELETE nonexistent user
+# --------------------------------------------------
+
+STATUS=$(curl -s \
+    -o /dev/null \
+    -w "%{http_code}" \
+    -X DELETE \
+    "$BASE_URL/users/does-not-exist")
+
+check "DELETE nonexistent user" "404" "$STATUS"
+
+
+# --------------------------------------------------
+# 12. DELETE without ID
 # --------------------------------------------------
 
 STATUS=$(curl -s \
@@ -165,7 +203,20 @@ STATUS=$(curl -s \
     -X DELETE \
     "$BASE_URL/users")
 
-check "DELETE /users" "405" "$STATUS"
+check "DELETE without id" "400" "$STATUS"
+
+
+# --------------------------------------------------
+# 13. Unsupported method
+# --------------------------------------------------
+
+STATUS=$(curl -s \
+    -o /dev/null \
+    -w "%{http_code}" \
+    -X PATCH \
+    "$BASE_URL/users")
+
+check "PATCH /users" "405" "$STATUS"
 
 
 echo
