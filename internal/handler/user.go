@@ -6,15 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/atrevino89/gofarm/internal/domain"
 	"github.com/google/uuid"
 )
-
-type User struct {
-	ID       string
-	Name     string
-	Email    string
-	Password string
-}
 
 type UserResponse struct {
 	ID    string `json:"id"`
@@ -35,10 +29,10 @@ type CreateUserRequest struct {
 }
 
 type UserHandler struct {
-	repository UserRepository
+	repository domain.UserRepository
 }
 
-func NewUserHandler(repository UserRepository) *UserHandler {
+func NewUserHandler(repository domain.UserRepository) *UserHandler {
 	return &UserHandler{
 		repository: repository,
 	}
@@ -213,7 +207,7 @@ func validateCreateUserRequest(req CreateUserRequest) error {
 	return nil
 }
 
-func buildUserToUpdate(foundUser User, inputUser UpdateUserRequest) User {
+func buildUserToUpdate(foundUser domain.User, inputUser UpdateUserRequest) domain.User {
 	if inputUser.Email != "" {
 		foundUser.Email = inputUser.Email
 	}
@@ -226,8 +220,8 @@ func buildUserToUpdate(foundUser User, inputUser UpdateUserRequest) User {
 	return foundUser
 }
 
-func createUser(req CreateUserRequest) (User, error) {
-	return User{
+func createUser(req CreateUserRequest) (domain.User, error) {
+	return domain.User{
 		ID:    uuid.New().String(),
 		Name:  req.Name,
 		Email: req.Email,

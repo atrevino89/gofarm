@@ -5,11 +5,13 @@ import (
 	"net/http"
 
 	"github.com/atrevino89/gofarm/internal/handler"
+	"github.com/atrevino89/gofarm/internal/persistence"
 )
 
 func Run() error {
-	repo := &handler.MemoryRepository{}
+	repo := &persistence.MemoryRepository{}
 	userHandler := handler.NewUserHandler(repo)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handler.Health)
 	mux.HandleFunc("/users/", userHandler.Users)
