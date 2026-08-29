@@ -32,6 +32,14 @@ type UserHandler struct {
 	repository domain.UserRepository
 }
 
+func writeRepositoryError(err error, w http.ResponseWriter) {
+	if errors.Is(err, domain.ErrUserNotFound) {
+		http.Error(w, "No user found by given ID", http.StatusNotFound)
+		return
+	}
+	http.Error(w, "Something wrong happened", http.StatusInternalServerError)
+}
+
 func NewUserHandler(repository domain.UserRepository) *UserHandler {
 	return &UserHandler{
 		repository: repository,
@@ -93,10 +101,9 @@ func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, found := h.repository.FindByID(id)
-
-	if !found {
-		http.Error(w, "No user found by given ID", http.StatusNotFound)
+	user, err := h.repository.FindByID(id)
+	if err != nil {
+		writeRepositoryError(err, w)
 		return
 	}
 
@@ -116,11 +123,12 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "No good url given", http.StatusBadRequest)
 		return
 	}
-	ok = h.repository.DeleteByID(id)
-	if !ok {
-		http.Error(w, "There was an error when removing the user", http.StatusNotFound)
+	err := h.repository.DeleteByID(id)
+	if err != nil {
+		writeRepositoryError(err, w)
 		return
 	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -136,18 +144,17 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	foundUser, ok := h.repository.FindByID(id)
-
-	if !ok {
-		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
+	foundUser, err := h.repository.FindByID(id)
+	if err != nil {
+		writeRepositoryError(err, w)
 		return
 	}
 
 	user := buildUserToUpdate(foundUser, input)
 
-	updatedUser, ok := h.repository.UpdateByID(id, user)
-	if !ok {
-		http.Error(w, "The update of user wasn't successful", http.StatusNotFound)
+	updatedUser, err := h.repository.UpdateByID(id, user)
+	if err != nil {
+		writeRepositoryError(err, w)
 		return
 	}
 
