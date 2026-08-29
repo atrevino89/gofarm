@@ -33,3 +33,4 @@ go.work.sum
 PROJECT_RULES.md
 ROADMAP.md
 COURSE_STATE.md
+*.patch
