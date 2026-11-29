@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -73,7 +74,12 @@ func (h *UserHandler) Users(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 	usersResponse := []UserResponse{}
 
-	for _, v := range h.repository.FindAll() {
+	users, err := h.repository.FindAll()
+	if err != nil {
+		fmt.Errorf("findAll err: %w", err)
+	}
+
+	for _, v := range users {
 		resp := UserResponse{
 			ID:    v.ID,
 			Name:  v.Name,
@@ -188,7 +194,11 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.repository.Save(user)
+	err = h.repository.Save(user)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	resp := UserResponse{
 		ID:    user.ID,
@@ -229,8 +239,9 @@ func buildUserToUpdate(foundUser domain.User, inputUser UpdateUserRequest) domai
 
 func createUser(req CreateUserRequest) (domain.User, error) {
 	return domain.User{
-		ID:    uuid.New().String(),
-		Name:  req.Name,
-		Email: req.Email,
+		ID:       uuid.New().String(),
+		Name:     req.Name,
+		Email:    req.Email,
+		Password: req.Password,
 	}, nil
 }

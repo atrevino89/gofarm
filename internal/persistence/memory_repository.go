@@ -6,12 +6,13 @@ type MemoryRepository struct {
 	users []domain.User
 }
 
-func (r *MemoryRepository) Save(user domain.User) {
+func (r *MemoryRepository) Save(user domain.User) error {
 	r.users = append(r.users, user)
+	return nil
 }
 
-func (r *MemoryRepository) FindAll() []domain.User {
-	return r.users
+func (r *MemoryRepository) FindAll() ([]domain.User, error) {
+	return r.users, nil
 }
 
 func (r *MemoryRepository) FindByID(id string) (domain.User, error) {

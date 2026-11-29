@@ -19,8 +19,8 @@ func (r failingRepository) FindByID(id string) (domain.User, error) {
 	return r.user, r.err
 }
 
-func (failingRepository) Save(user domain.User)  {}
-func (failingRepository) FindAll() []domain.User { return nil }
+func (failingRepository) Save(user domain.User) error     { return nil }
+func (failingRepository) FindAll() ([]domain.User, error) { return nil, nil }
 func (failingRepository) UpdateByID(id string, user domain.User) (domain.User, error) {
 	return domain.User{}, nil
 }

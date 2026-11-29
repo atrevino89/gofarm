@@ -12,8 +12,8 @@ type User struct {
 }
 
 type UserRepository interface {
-	Save(user User)
-	FindAll() []User
+	Save(user User) error
+	FindAll() ([]User, error)
 	FindByID(id string) (User, error)
 	UpdateByID(id string, user User) (User, error)
 	DeleteByID(id string) error
