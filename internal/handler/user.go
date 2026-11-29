@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/atrevino89/gofarm/internal/domain"
@@ -29,14 +28,6 @@ type CreateUserRequest struct {
 
 type UserHandler struct {
 	repository domain.UserRepository
-}
-
-func writeRepositoryError(err error, w http.ResponseWriter) {
-	if errors.Is(err, domain.ErrUserNotFound) {
-		http.Error(w, "No user found by given ID", http.StatusNotFound)
-		return
-	}
-	http.Error(w, "Something wrong happened", http.StatusInternalServerError)
 }
 
 func NewUserHandler(repository domain.UserRepository) *UserHandler {
