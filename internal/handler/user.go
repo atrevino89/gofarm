@@ -1,13 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/atrevino89/gofarm/internal/domain"
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
@@ -24,9 +22,9 @@ type UpdateUserRequest struct {
 }
 
 type CreateUserRequest struct {
-	Email    string `json:"email"`
-	Name     string `json:"name"`
-	Password string `json:"password"`
+	Email    string `json:"email" binding:"required"`
+	Name     string `json:"name" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
 type UserHandler struct {
@@ -47,36 +45,12 @@ func NewUserHandler(repository domain.UserRepository) *UserHandler {
 	}
 }
 
-func (h *UserHandler) Users(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		_, succeed := extractIDFromURL(r)
-		if succeed {
-			h.GetUserByID(w, r)
-			return
-		}
-		h.GetUsers(w, r)
-
-	case http.MethodPost:
-		h.CreateUser(w, r)
-
-	case http.MethodPut:
-		h.UpdateUser(w, r)
-
-	case http.MethodDelete:
-		h.DeleteUser(w, r)
-
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
-}
-
-func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) GetUsers(c *gin.Context) {
 	usersResponse := []UserResponse{}
 
 	users, err := h.repository.FindAll()
 	if err != nil {
-		fmt.Errorf("findAll err: %w", err)
+		c.JSON(204, err)
 	}
 
 	for _, v := range users {
@@ -88,29 +62,14 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		usersResponse = append(usersResponse, resp)
 	}
 
-	w.Header().Set("Content-type", "application/json")
-	json.NewEncoder(w).Encode(usersResponse)
+	c.JSON(200, usersResponse)
 }
 
-func extractIDFromURL(r *http.Request) (string, bool) {
-	url := strings.Split(r.URL.Path, "/")
-	if len(url) == 3 && url[2] != "" {
-		return url[2], true
-	}
-	return "", false
-}
-
-func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
-	id, succeed := extractIDFromURL(r)
-	if !succeed {
-		http.Error(w, "No ID in the url given", http.StatusBadRequest)
-		return
-	}
-
+func (h *UserHandler) GetUserByID(c *gin.Context) {
+	id := c.Param("id")
 	user, err := h.repository.FindByID(id)
 	if err != nil {
-		writeRepositoryError(err, w)
-		return
+		c.JSON(204, err.Error())
 	}
 
 	resp := UserResponse{
@@ -119,49 +78,39 @@ func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
 		Email: user.Email,
 	}
 
-	w.Header().Set("Content-type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	c.JSON(http.StatusFound, resp)
 }
 
-func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := extractIDFromURL(r)
-	if !ok {
-		http.Error(w, "No good url given", http.StatusBadRequest)
-		return
-	}
+func (h *UserHandler) DeleteUser(c *gin.Context) {
+	id := c.Param("id")
+
 	err := h.repository.DeleteByID(id)
 	if err != nil {
-		writeRepositoryError(err, w)
+		c.JSON(204, err.Error())
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	c.Status(http.StatusFound)
 }
 
-func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
-	id, ok := extractIDFromURL(r)
-	if !ok {
-		http.Error(w, "No good url given", http.StatusBadRequest)
-		return
-	}
+func (h *UserHandler) UpdateUser(c *gin.Context) {
+	id := c.Param("id")
+
 	var input UpdateUserRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(204, err.Error())
 	}
 	foundUser, err := h.repository.FindByID(id)
 	if err != nil {
-		writeRepositoryError(err, w)
-		return
+		c.JSON(204, err.Error())
 	}
 
 	user := buildUserToUpdate(foundUser, input)
 
 	updatedUser, err := h.repository.UpdateByID(id, user)
 	if err != nil {
-		writeRepositoryError(err, w)
-		return
+		c.JSON(204, err.Error())
 	}
 
 	resp := UserResponse{
@@ -170,34 +119,24 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		Email: updatedUser.Email,
 	}
 
-	w.Header().Set("Content-type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(resp)
+	c.JSON(http.StatusOK, resp)
 }
 
-func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
+func (h *UserHandler) CreateUser(c *gin.Context) {
 	var input CreateUserRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	if err := validateCreateUserRequest(input); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	user, err := createUser(input)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		c.JSON(http.StatusInternalServerError, err.Error())
 	}
-
 	err = h.repository.Save(user)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		c.JSON(http.StatusInternalServerError, err.Error())
 	}
 
 	resp := UserResponse{
@@ -206,22 +145,7 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		Email: user.Email,
 	}
 
-	w.Header().Set("Content-type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(resp)
-}
-
-func validateCreateUserRequest(req CreateUserRequest) error {
-	if req.Name == "" {
-		return errors.New("name is empty")
-	}
-	if req.Email == "" {
-		return errors.New("email is empty")
-	}
-	if req.Password == "" {
-		return errors.New("password is empty")
-	}
-	return nil
+	c.JSON(200, resp)
 }
 
 func buildUserToUpdate(foundUser domain.User, inputUser UpdateUserRequest) domain.User {
